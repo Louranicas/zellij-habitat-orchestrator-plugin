@@ -1,0 +1,19 @@
+// habfact — generated layout (Tier 0). DO NOT HAND-EDIT.
+// Regenerate via `habfact emit <spec>`. Source: a HabitatSpec
+// document (habitat-specs/*.toml). Target grammar: zellij 0.44.3
+// (pinned, D7 — never `cargo install zellij`).
+
+layout {
+    tab name="Research" focus=true {
+        pane name="driver-1" size="60%" cwd="~/claude-code-workspace" command="claude"
+        pane name="witness-2" size="20%" {
+            plugin location="file:~/.config/zellij/plugins/habitat-plugin.wasm" {
+                modules "loom_core"
+            }
+        }
+        pane name="shell-3" size="20%" command="bash"
+    }
+    tab name="Sources" {
+        pane name="tool-1" command="yazi"
+    }
+}

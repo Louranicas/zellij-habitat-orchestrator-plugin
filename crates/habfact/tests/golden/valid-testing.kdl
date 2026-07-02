@@ -1,0 +1,15 @@
+// habfact — generated layout (Tier 0). DO NOT HAND-EDIT.
+// Regenerate via `habfact emit <spec>`. Source: a HabitatSpec
+// document (habitat-specs/*.toml). Target grammar: zellij 0.44.3
+// (pinned, D7 — never `cargo install zellij`).
+
+layout {
+    tab name="Gate" focus=true {
+        pane name="driver-1" cwd="~/claude-code-workspace" command="bash"
+        pane name="tool-2" cwd="~/claude-code-workspace/habitat-zellij" command="bacon"
+    }
+    tab name="Fleet-A" {
+        pane name="driver-1" command="claude"
+        pane name="shell-2" command="bash"
+    }
+}

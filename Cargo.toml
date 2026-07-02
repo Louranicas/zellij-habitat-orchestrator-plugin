@@ -7,6 +7,7 @@ members = [
     "crates/orchestrator-kernel-sidecar",
     "crates/orchestrator-perceive",
     "crates/dcg-admit",
+    "crates/habfact",
 ]
 resolver = "2"
 

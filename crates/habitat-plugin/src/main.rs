@@ -10,6 +10,13 @@ use habitat_modules::coherence_gauge::CoherenceGauge;
 use habitat_modules::event_feed::EventFeed;
 use habitat_modules::fiber_cockpit::FiberCockpit;
 use habitat_modules::fleet_view::FleetView;
+use habitat_modules::habitat_factory::{HabitatFactory, HABFACT_COMPILE_NACK, HABFACT_COMPILE_PIPE};
+use habitat_modules::innovation_engine::{
+    InnovationEngine, INNOV_PROMOTE_NACK, INNOV_PROMOTE_PIPE,
+};
+use habitat_modules::loom_core::{
+    LoomCore, LOOM_DISPATCH_NACK, LOOM_DISPATCH_PIPE, LOOM_PROPOSE_NACK, LOOM_PROPOSE_PIPE,
+};
 use habitat_modules::na_panel::NaPanel;
 use habitat_modules::orchestrator_kernel::OrchestratorKernel;
 use habitat_modules::orchestrator_witness::OrchestratorWitness;
@@ -65,6 +72,9 @@ impl HabitatDashboard {
                 "sphere_warden" => Some(Box::new(SphereWarden::new())),
                 "orchestrator_kernel" => Some(Box::new(OrchestratorKernel::new())),
                 "orchestrator_witness" => Some(Box::new(OrchestratorWitness::new())),
+                "loom_core" => Some(Box::new(LoomCore::new())),
+                "innovation_engine" => Some(Box::new(InnovationEngine::new())),
+                "habitat_factory" => Some(Box::new(HabitatFactory::new())),
                 _ => None,
             };
             if let Some(mut m) = module {
@@ -123,7 +133,7 @@ impl HabitatDashboard {
         true
     }
 
-    fn handle_kernel_pipe(&self, pipe_message: &PipeMessage, payload: &str) -> bool {
+    fn handle_kernel_pipe(pipe_message: &PipeMessage, payload: &str) -> bool {
         let parsed: Value = match serde_json::from_str(payload) {
             Ok(value) => value,
             Err(err) => {
@@ -256,7 +266,50 @@ impl ZellijPlugin for HabitatDashboard {
     fn pipe(&mut self, pipe_message: PipeMessage) -> bool {
         let payload = pipe_message.payload.clone().unwrap_or_default();
         if pipe_message.name == "kernel" {
-            return self.handle_kernel_pipe(&pipe_message, &payload);
+            return Self::handle_kernel_pipe(&pipe_message, &payload);
+        }
+
+        // LOOM Core witness boundary (S1009146 §7): these two pipe names are
+        // structurally refused here, before dispatch — the plugin never
+        // dispatches and never appends proposals from Rust. Mirrors the
+        // `kernel` pipe's early-return + `cli_pipe_output`/`unblock_cli_pipe_input`
+        // reply mechanics above, but with a plain NACK string (no JSON envelope).
+        if pipe_message.name == LOOM_DISPATCH_PIPE || pipe_message.name == LOOM_PROPOSE_PIPE {
+            if let PipeSource::Cli(ref pipe_id) = pipe_message.source {
+                let reply = if pipe_message.name == LOOM_DISPATCH_PIPE {
+                    LOOM_DISPATCH_NACK
+                } else {
+                    LOOM_PROPOSE_NACK
+                };
+                cli_pipe_output(pipe_id, reply);
+                unblock_cli_pipe_input(pipe_id);
+            }
+            return true;
+        }
+
+        // Innovation Engine witness boundary (S1009146 §5): promotion landing is
+        // structurally refused here, before dispatch — the plugin never lands a
+        // promotion. Mirrors the LOOM dispatch/propose NACK mechanics above, with
+        // a plain NACK string (no JSON envelope).
+        if pipe_message.name == INNOV_PROMOTE_PIPE {
+            if let PipeSource::Cli(ref pipe_id) = pipe_message.source {
+                cli_pipe_output(pipe_id, INNOV_PROMOTE_NACK);
+                unblock_cli_pipe_input(pipe_id);
+            }
+            return true;
+        }
+
+        // Habitat Factory witness boundary (S1009146 §7): compiling or
+        // applying a `HabitatSpec` is structurally refused here, before
+        // dispatch — the plugin never emits, never applies. Mirrors the
+        // LOOM/Innovation-Engine NACK mechanics above, with a plain NACK
+        // string (no JSON envelope).
+        if pipe_message.name == HABFACT_COMPILE_PIPE {
+            if let PipeSource::Cli(ref pipe_id) = pipe_message.source {
+                cli_pipe_output(pipe_id, HABFACT_COMPILE_NACK);
+                unblock_cli_pipe_input(pipe_id);
+            }
+            return true;
         }
 
         let event = HabitatEvent::PipeCommand {

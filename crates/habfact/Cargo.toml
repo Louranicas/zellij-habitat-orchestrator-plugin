@@ -1,0 +1,22 @@
+[package]
+name = "habfact"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish = false
+description = "HabitatSpec v1 environment compiler — typed spec + validation law (S1009146 HF-P0/P2)"
+
+[lib]
+name = "habfact"
+path = "src/lib.rs"
+
+[[bin]]
+name = "habfact"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+toml = "0.8"
+thiserror = "1"
+sha2.workspace = true
